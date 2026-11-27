@@ -9,10 +9,16 @@ const PLACES = require('./places');
 const PORT = Number(process.env.PORT) || 8087;
 const MAX_PLAYERS = 12;
 const CATEGORIES = {
-  world: 'World Cities',
+  world: 'Notable Cities',
   us: 'Around the USA',
   landmarks: 'Landmarks & Wonders',
   stories: 'History & Mysteries',
+  asia: 'Asia',
+  africa: 'Africa',
+  europe: 'Europe',
+  namerica: 'North America',
+  samerica: 'South America',
+  oceania: 'Oceania',
 };
 const COLORS = ['#ff4d6d', '#4cc9f0', '#ffd60a', '#80ed99', '#c77dff', '#ff9f1c',
   '#f72585', '#06d6a0', '#3a86ff', '#fb5607', '#a0c4ff', '#e9ff70'];
@@ -96,7 +102,13 @@ function pickQuestions() {
   let fresh = pool.filter((p) => !game.used.has(p.id));
   if (fresh.length < rounds) { pool.forEach((p) => game.used.delete(p.id)); fresh = pool.slice(); }
   shuffle(fresh);
-  const chosen = fresh.slice(0, rounds);
+  // Some cities appear in more than one category; never ask two spots within 30 km in one game.
+  const chosen = [];
+  for (const p of fresh) {
+    if (chosen.length >= rounds) break;
+    if (chosen.some((c) => haversineKm(c, p) < 30)) continue;
+    chosen.push(p);
+  }
   if (difficulty === 'mixed' || difficulty === 'hard') chosen.sort((a, b) => a.d - b.d); // ramp up
   chosen.forEach((p) => game.used.add(p.id));
   return chosen;

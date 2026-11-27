@@ -7,4 +7,5 @@ services:
     volumes:
       - ./public:/app/public
       - ./places.js:/app/places.js
+      - ./server.js:/app/server.js
     restart: unless-stopped
