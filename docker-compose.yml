@@ -1,0 +1,10 @@
+services:
+  pin-panic:
+    build: .
+    container_name: pin-panic
+    ports:
+      - "8087:8087"
+    volumes:
+      - ./public:/app/public
+      - ./places.js:/app/places.js
+    restart: unless-stopped

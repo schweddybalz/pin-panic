@@ -1,0 +1,16 @@
+{
+  "name": "pin-panic",
+  "version": "1.0.0",
+  "description": "Jackbox-style geography party game: drop pins on your phone, reveal on the TV.",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "leaflet": "^1.9.4",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.1"
+  }
+}
