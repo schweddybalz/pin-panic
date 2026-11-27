@@ -95,7 +95,7 @@
       if (!marker) marker = L.marker(ll, { icon: pinIcon(p.color, p.emoji, null, true), interactive: false }).addTo(map);
       else marker.setLatLng(ll);
       $('#lockBtn').disabled = false;
-      $('#tapNote').classList.add('hidden');
+      $('#lockBtn').textContent = 'Lock it in 📍';
       if (navigator.vibrate) navigator.vibrate(15);
     });
   }
@@ -114,14 +114,13 @@
       qKey = key; guess = null; locked = false;
       if (marker) { marker.remove(); marker = null; }
       $('#lockBtn').disabled = true;
-      $('#tapNote').classList.remove('hidden');
+      $('#lockBtn').textContent = 'Tap the map to drop your pin';
       setTimeout(() => { map.invalidateSize(); map.fitBounds(q.cat === 'us' ? USA : WORLD); }, 30);
     }
     if (p.answered) locked = true;
     $('#lockRow').classList.toggle('hidden', locked);
     $('#lockedBox').classList.toggle('hidden', !locked);
     if (locked) {
-      $('#tapNote').classList.add('hidden');
       const waiting = state.players.filter((x) => x.connected && !x.answered).length;
       $('#lockedHint').textContent = waiting ? `Waiting on ${waiting} slowpoke${waiting === 1 ? '' : 's'}…` : 'Everyone\'s in! Eyes on the TV…';
     }
