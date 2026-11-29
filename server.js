@@ -8,6 +8,8 @@ const PLACES = require('./places');
 
 const PORT = Number(process.env.PORT) || 8087;
 const MAX_PLAYERS = 12;
+// Optional: require ?key=... (or a prompt) to open the TV/host page. Set HOST_KEY in docker-compose.yml.
+const HOST_KEY = process.env.HOST_KEY || '';
 const CATEGORIES = {
   world: 'Notable Cities',
   us: 'Around the USA',
@@ -272,7 +274,11 @@ io.on('connection', (socket) => {
   const fn = (ack) => (typeof ack === 'function' ? ack : () => {});
   const canControl = () => socket.data.host || (socket.data.pid && socket.data.pid === vipId());
 
-  socket.on('host:hello', () => { socket.data.host = true; socket.emit('state', publicState()); });
+  socket.on('host:hello', (msg = {}) => {
+    if (HOST_KEY && String(msg.key || '') !== HOST_KEY) { socket.emit('host:denied'); return; }
+    socket.data.host = true;
+    socket.emit('state', publicState());
+  });
 
   socket.on('player:join', (msg = {}, ack) => {
     ack = fn(ack);

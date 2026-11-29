@@ -8,4 +8,6 @@ services:
       - ./public:/app/public
       - ./places.js:/app/places.js
       - ./server.js:/app/server.js
+    environment:
+      - HOST_KEY=6969
     restart: unless-stopped

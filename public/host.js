@@ -6,7 +6,15 @@
   let revealMap = null, revealLayer = null, revealKey = null, revealTimers = [];
   let lastTick = null, soundOn = true, audio = null;
 
-  socket.on('connect', () => socket.emit('host:hello'));
+  // Host key (only needed when HOST_KEY is set on the server). Remembered on this device.
+  const urlKey = new URLSearchParams(location.search).get('key');
+  if (urlKey) { try { localStorage.setItem('pinpanic.hostkey', urlKey); } catch (e) { /* ignore */ } }
+  const hostKey = () => { try { return localStorage.getItem('pinpanic.hostkey') || ''; } catch (e) { return urlKey || ''; } };
+  socket.on('connect', () => socket.emit('host:hello', { key: hostKey() }));
+  socket.on('host:denied', () => {
+    const k = prompt('Host key for this TV screen:');
+    if (k) { try { localStorage.setItem('pinpanic.hostkey', k.trim()); } catch (e) { /* ignore */ } socket.emit('host:hello', { key: k.trim() }); }
+  });
   socket.on('state', (s) => { state = s; offset = s.now - Date.now(); render(); });
   const ctl = (action, extra = {}) => socket.emit('ctl', { action, ...extra });
 
