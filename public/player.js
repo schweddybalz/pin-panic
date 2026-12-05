@@ -179,7 +179,7 @@
       $('#resPts').textContent = `+${row.points}`;
       const place = r.rows.filter((x) => x.km != null).indexOf(row) + 1;
       const where = row.km === 0 ? 'Right on it!' : `${esc(fmtDist(row.km, units))} away`;
-      $('#resLine').innerHTML = `${where} · ${row.closest ? '🎯 Closest!' : ordinal(place) + ' closest'}${r.mult > 1 ? ' · ×2' : ''}${row.auto ? '<br><small>Time ran out, so your pin was locked in for you</small>' : ''}`;
+      $('#resLine').innerHTML = `${where} · ${row.closest ? '🎯 Closest!' : ordinal(place) + ' closest'}${r.mult > 1 ? ' · ×2' : ''}`;
     }
     $('#resFact').textContent = r.fact;
     $('#resVip').classList.toggle('hidden', !p.vip);

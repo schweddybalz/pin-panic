@@ -221,7 +221,7 @@
         const p = byId[x.id] || { color: '#999', emoji: '?', name: '(left)' };
         return `<div class="row ${x.closest ? 'best' : ''}" style="animation-delay:${i * 0.12}s">
           <span class="avatar" style="--c:${esc(p.color)}">${esc(p.emoji)}</span>
-          <span>${esc(p.name)}${x.closest ? ' 🎯' : ''}${x.auto ? ' <small class="d">(not locked)</small>' : ''}</span>
+          <span>${esc(p.name)}${x.closest ? ' 🎯' : ''}</span>
           <span class="d">${x.km == null ? 'no pin' : x.km === 0 ? 'on it!' : esc(fmtDist(x.km, units))}</span>
           <span class="p">+${x.points}</span></div>`;
       }).join('') + (r.mult > 1 ? '<div class="d" style="text-align:right">Final round: points ×2</div>' : '');
