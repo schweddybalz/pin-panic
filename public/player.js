@@ -1,7 +1,8 @@
 (() => {
   const { esc, fmtDist, TILE_ATTR, TILES_NOLABELS, pinIcon, WORLD, USA, ordinal } = PP;
   const $ = (s) => document.querySelector(s);
-  const socket = io();
+  const BASE = location.pathname.replace(/[^/]*$/, ''); // '/' or '/pinpanic/' behind PraulBox
+  const socket = io({ path: BASE + 'socket.io' });
   const EMOJIS = ['🦊', '🐼', '🐸', '🦁', '🐙', '🦄', '🐧', '🐢', '🦖', '🐝', '🦉', '🐳',
     '🐯', '🦩', '🐨', '🌵', '🍕', '🚀', '👽', '🤠', '🧭', '🌋', '🛸', '🐈'];
   const KEY = 'pinpanic.me';

@@ -1,7 +1,8 @@
 (() => {
   const { esc, fmtDist, TILE_ATTR, TILES_LABELS, pinIcon, starIcon, unwrap, ordinal } = PP;
   const $ = (s) => document.querySelector(s);
-  const socket = io();
+  const BASE = location.pathname.replace(/[^/]*$/, ''); // '/' or '/pinpanic/' behind PraulBox
+  const socket = io({ path: BASE + 'socket.io' });
   let state = null, offset = 0, lastPhase = null;
   let revealMap = null, revealLayer = null, revealKey = null, revealTimers = [];
   let lastTick = null, soundOn = true, audio = null;
@@ -73,9 +74,9 @@
   }
 
   // ---------- lobby ----------
-  const joinUrl = `${location.protocol}//${location.host}/`;
+  const joinUrl = `${location.protocol}//${location.host}${BASE}`;
   $('#joinUrl').textContent = joinUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
-  $('#qr').src = `/api/qr?url=${encodeURIComponent(joinUrl)}`;
+  $('#qr').src = `${BASE}api/qr?url=${encodeURIComponent(joinUrl)}`;
   let knownPlayers = new Set();
 
   const SETTINGS = [
