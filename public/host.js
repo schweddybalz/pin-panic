@@ -176,8 +176,11 @@
     if (revealLayer) revealLayer.remove();
     revealLayer = L.layerGroup().addTo(revealMap);
 
-    const guesses = r.rows.filter((x) => x.km != null).map((x) => ({ ...x, lng: unwrap(x.lng, r.lng) }));
-    const pts = [[r.lat, r.lng], ...guesses.map((g) => [g.lat, g.lng])];
+    const guesses = r.rows.filter((x) => x.km != null).map((x) => ({ ...x, lng: unwrap(x.lng, r.lng), nlng: unwrap(x.nlng ?? r.lng, r.lng), nlat: x.nlat ?? r.lat }));
+    // Islands/lakes/rivers: draw the whole target, and measure each pin to its nearest point.
+    const sh = r.shape;
+    const shapePaths = sh && (sh.area || sh.line) ? (sh.area || sh.line).map((path) => path.map(([a, b]) => [a, unwrap(b, r.lng)])) : null;
+    const pts = [[r.lat, r.lng], ...guesses.map((g) => [g.lat, g.lng]), ...(shapePaths ? shapePaths.flat() : [])];
     const maxZoom = state.question.cat === 'us' ? 8 : 7;
     revealMap.fitBounds(L.latLngBounds(pts).pad(0.2), { maxZoom, animate: false });
 
@@ -200,17 +203,25 @@
     revealTimers.push(setTimeout(() => {
       guesses.forEach((g) => {
         const p = byId[g.id] || { color: '#999' };
-        L.polyline([[g.lat, g.lng], [r.lat, r.lng]], { color: p.color, weight: 4, opacity: 0.9, dashArray: '8 8' }).addTo(revealLayer);
+        if (g.km > 0) L.polyline([[g.lat, g.lng], [g.nlat, g.nlng]], { color: p.color, weight: 4, opacity: 0.9, dashArray: '8 8' }).addTo(revealLayer);
       });
-      L.marker([r.lat, r.lng], { icon: starIcon(), interactive: false, zIndexOffset: 1000 }).addTo(revealLayer);
+      const gold = { color: '#ffd60a', weight: 3, fillColor: '#ffd60a', fillOpacity: 0.35 };
+      if (sh && sh.area) L.polygon(shapePaths, gold).addTo(revealLayer).bringToBack();
+      else if (sh && sh.line) {
+        L.polyline(shapePaths, { color: '#1b1035', weight: 9, opacity: 0.55 }).addTo(revealLayer).bringToBack();
+        L.polyline(shapePaths, { color: '#ffd60a', weight: 5 }).addTo(revealLayer);
+      } else {
+        if (sh && sh.r) L.circle([r.lat, r.lng], { ...gold, radius: sh.r * 1000 }).addTo(revealLayer);
+        L.marker([r.lat, r.lng], { icon: starIcon(), interactive: false, zIndexOffset: 1000 }).addTo(revealLayer);
+      }
       sfx.star();
       $('#rFact').textContent = r.fact;
       $('#rRows').innerHTML = r.rows.map((x, i) => {
         const p = byId[x.id] || { color: '#999', emoji: '?', name: '(left)' };
         return `<div class="row ${x.closest ? 'best' : ''}" style="animation-delay:${i * 0.12}s">
           <span class="avatar" style="--c:${esc(p.color)}">${esc(p.emoji)}</span>
-          <span>${esc(p.name)}${x.closest ? ' 🎯' : ''}</span>
-          <span class="d">${x.km == null ? 'no pin' : esc(fmtDist(x.km, units))}</span>
+          <span>${esc(p.name)}${x.closest ? ' 🎯' : ''}${x.auto ? ' <small class="d">(not locked)</small>' : ''}</span>
+          <span class="d">${x.km == null ? 'no pin' : x.km === 0 ? 'on it!' : esc(fmtDist(x.km, units))}</span>
           <span class="p">+${x.points}</span></div>`;
       }).join('') + (r.mult > 1 ? '<div class="d" style="text-align:right">Final round: points ×2</div>' : '');
       renderStandings(byId);

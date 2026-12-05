@@ -96,6 +96,7 @@
       else marker.setLatLng(ll);
       $('#lockBtn').disabled = false;
       $('#lockBtn').textContent = 'Lock it in 📍';
+      socket.emit('player:draft', guess);
       if (navigator.vibrate) navigator.vibrate(15);
     });
   }
@@ -176,7 +177,8 @@
     } else {
       $('#resPts').textContent = `+${row.points}`;
       const place = r.rows.filter((x) => x.km != null).indexOf(row) + 1;
-      $('#resLine').innerHTML = `${esc(fmtDist(row.km, units))} away · ${row.closest ? '🎯 Closest!' : ordinal(place) + ' closest'}${r.mult > 1 ? ' · ×2' : ''}`;
+      const where = row.km === 0 ? 'Right on it!' : `${esc(fmtDist(row.km, units))} away`;
+      $('#resLine').innerHTML = `${where} · ${row.closest ? '🎯 Closest!' : ordinal(place) + ' closest'}${r.mult > 1 ? ' · ×2' : ''}${row.auto ? '<br><small>Time ran out, so your pin was locked in for you</small>' : ''}`;
     }
     $('#resFact').textContent = r.fact;
     $('#resVip').classList.toggle('hidden', !p.vip);

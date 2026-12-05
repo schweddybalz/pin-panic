@@ -21,6 +21,7 @@ const CATEGORIES = {
   namerica: 'North America',
   samerica: 'South America',
   oceania: 'Oceania',
+  rivers: 'Rivers',
 };
 const COLORS = ['#ff4d6d', '#4cc9f0', '#ffd60a', '#80ed99', '#c77dff', '#ff9f1c',
   '#f72585', '#06d6a0', '#3a86ff', '#fb5607', '#a0c4ff', '#e9ff70'];
@@ -59,6 +60,7 @@ const game = {
   deadline: 0,
   startedAt: 0,
   guesses: new Map(),
+  drafts: new Map(), // pins dropped but not locked in yet
   results: null,
   awards: null,
   timer: null,
@@ -81,10 +83,59 @@ function haversineKm(a, b) {
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
 }
 
+// ----- shapes: islands/lakes (area), rivers (line), small places (r) -----
+function unwrapLng(lng, ref) {
+  while (lng - ref > 180) lng -= 360;
+  while (lng - ref < -180) lng += 360;
+  return lng;
+}
+// Nearest point on segment AB to G, using a flat projection centered on G (fine at these scales).
+function nearestOnSegment(g, a, b) {
+  const k = Math.cos((g.lat * Math.PI) / 180);
+  const ax = (unwrapLng(a[1], g.lng) - g.lng) * k, ay = a[0] - g.lat;
+  const bx = (unwrapLng(b[1], g.lng) - g.lng) * k, by = b[0] - g.lat;
+  const dx = bx - ax, dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
+  return { lat: g.lat + ay + t * dy, lng: g.lng + (ax + t * dx) / k };
+}
+function insideRing(g, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const yi = ring[i][0], xi = unwrapLng(ring[i][1], g.lng);
+    const yj = ring[j][0], xj = unwrapLng(ring[j][1], g.lng);
+    if ((yi > g.lat) !== (yj > g.lat) && g.lng < ((xj - xi) * (g.lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+// Returns { km, lat, lng }: distance from the guess to the target and the nearest target point.
+function measure(g, q) {
+  const s = q.shape;
+  if (!s) return { km: haversineKm(g, q), lat: q.lat, lng: q.lng };
+  if (s.r) {
+    const d = haversineKm(g, q);
+    if (d <= s.r) return { km: 0, lat: g.lat, lng: g.lng };
+    const f = s.r / d; // step from the center toward the guess to reach the edge
+    return { km: d - s.r, lat: q.lat + (g.lat - q.lat) * f, lng: q.lng + (unwrapLng(g.lng, q.lng) - q.lng) * f };
+  }
+  if (s.area && s.area.some((ring) => insideRing(g, ring))) return { km: 0, lat: g.lat, lng: g.lng };
+  let best = null;
+  for (const path of s.area || s.line) {
+    const pts = s.area ? [...path, path[0]] : path;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p = nearestOnSegment(g, pts[i], pts[i + 1]);
+      const km = haversineKm(g, p);
+      if (!best || km < best.km) best = { km, lat: p.lat, lng: ((((p.lng + 180) % 360) + 360) % 360) - 180 };
+    }
+  }
+  return best;
+}
+
 // 100 points for a near-perfect tap, decaying with distance. US rounds are scored tighter.
-function distanceScore(km, cat) {
+function distanceScore(km, cat, shaped) {
   const scale = cat === 'us' ? 500 : 1500;
-  const grace = cat === 'us' ? 10 : 25;
+  // Point targets get some slack. Islands, lakes and rivers already measure to the nearest edge.
+  const grace = shaped ? 5 : cat === 'us' ? 10 : 25;
   if (km <= grace) return 100;
   return Math.max(0, Math.round(100 * Math.exp(-(km - grace) / scale)));
 }
@@ -144,6 +195,7 @@ function nextRound() {
   game.current = game.questions[game.round];
   game.round++;
   game.guesses = new Map();
+  game.drafts = new Map();
   game.results = null;
   game.phase = 'question';
   game.startedAt = Date.now();
@@ -168,10 +220,13 @@ function endRound() {
   const mult = isFinal() ? 2 : 1;
   const rows = [];
   for (const p of game.players.values()) {
-    const g = game.guesses.get(p.id);
+    // A pin that was dropped but never locked in still counts when time runs out.
+    const locked = game.guesses.get(p.id);
+    const g = locked || game.drafts.get(p.id);
     if (g) {
-      const km = haversineKm(g, q);
-      rows.push({ id: p.id, lat: g.lat, lng: g.lng, km, base: distanceScore(km, q.cat), time: g.t });
+      const m = measure(g, q);
+      rows.push({ id: p.id, lat: g.lat, lng: g.lng, km: m.km, nlat: m.lat, nlng: m.lng,
+        base: distanceScore(m.km, q.cat, !!(q.shape && !q.shape.r)), time: locked ? g.t : null, auto: !locked });
     } else {
       rows.push({ id: p.id, km: null, base: 0 });
     }
@@ -184,7 +239,7 @@ function endRound() {
     const p = game.players.get(r.id);
     p.score += r.points;
     p.lastPoints = r.points;
-    if (r.km != null) { p.stats.dist.push(r.km); p.stats.times.push(r.time); }
+    if (r.km != null) { p.stats.dist.push(r.km); if (r.time != null) p.stats.times.push(r.time); }
     if (r.closest) p.stats.wins++;
   }
   rows.sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity));
@@ -262,7 +317,7 @@ function publicState() {
       connected: p.connected, vip: p.id === vip, answered: game.phase === 'question' && game.guesses.has(p.id),
     })),
     question: q && game.phase !== 'lobby' ? { prompt: q.p, cat: q.cat, catName: CATEGORIES[q.cat], d: q.d } : null,
-    reveal: game.phase === 'reveal' ? { lat: q.lat, lng: q.lng, fact: q.fact, ...game.results } : null,
+    reveal: game.phase === 'reveal' ? { lat: q.lat, lng: q.lng, fact: q.fact, shape: q.shape, ...game.results } : null,
     awards: game.phase === 'final' ? game.awards : null,
   };
 }
@@ -304,6 +359,17 @@ io.on('connection', (socket) => {
     socket.data.pid = pid;
     ack({ ok: true, id: pid, name: p.name, emoji: p.emoji, color: p.color });
     broadcast();
+  });
+
+  // Unlocked pin position, so it can be used if time runs out.
+  socket.on('player:draft', (msg = {}) => {
+    const p = game.players.get(socket.data.pid);
+    if (!p || game.phase !== 'question' || game.guesses.has(p.id)) return;
+    let lat = Number(msg.lat), lng = Number(msg.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    lat = Math.max(-85, Math.min(85, lat));
+    lng = ((((lng + 180) % 360) + 360) % 360) - 180;
+    game.drafts.set(p.id, { lat, lng });
   });
 
   socket.on('player:guess', (msg = {}, ack) => {
@@ -356,3 +422,4 @@ io.on('connection', (socket) => {
 });
 
 server.listen(PORT, () => console.log(`Pin Panic on :${PORT}  (TV: /host   phones: /)`));
+module.exports = { measure, haversineKm }; // used by tests

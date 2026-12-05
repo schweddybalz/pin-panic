@@ -9,7 +9,7 @@ A Jackbox-style geography party game inspired by MapTap. The TV shows a place, e
 3. TV/iPad: open `http://<NAS-IP>:8087/host`
 4. Phones: scan the QR code on the TV, or go to `http://<NAS-IP>:8087/`
 
-Port 8087 is set in `docker-compose.yml` (Music Bingo uses 8086). Maps and fonts load from the internet (CARTO/OpenStreetMap tiles, Google Fonts), so the NAS doesn't need any downloads, but the devices need internet access.
+Port 8087 is set in `docker-compose.yml` (Music Bingo uses 8086). Maps and fonts load from the internet (Esri map tiles, Google Fonts), so the NAS doesn't need any downloads, but the devices need internet access.
 
 From SSH instead: `cd /volume1/docker/pin-panic && sudo docker compose up -d --build`
 
@@ -24,6 +24,12 @@ From SSH instead: `cd /volume1/docker/pin-panic && sudo docker compose up -d --b
 - **TV keyboard:** Space, Enter or → starts the game or advances it. Controls in the top-right corner: skip timer, end game, back to lobby, sound, fullscreen.
 
 Players who refresh or lose wifi rejoin automatically, because the phone remembers who they are.
+
+## Islands, lakes and rivers
+
+Some places have a real shape in `shapes.js` (from Natural Earth, which is public domain): the Galápagos, Easter Island, Socotra, Tristan da Cunha, Bora Bora, the Dead Sea, Salar de Uyuni, and 39 rivers in the **Rivers** category. A pin anywhere on the islands or the lake scores as a bullseye. Otherwise, distance is measured to the nearest shore or the nearest point on the river. On the TV reveal, the shape is drawn in gold.
+
+If time runs out before a player locks in, the pin they last dropped is used.
 
 ## Adding places
 

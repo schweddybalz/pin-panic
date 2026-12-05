@@ -463,4 +463,66 @@ for (const [cat, list] of Object.entries(CONTINENTS)) {
   });
 }
 
-module.exports = RAW.map(([cat, d, p, lat, lng, fact], id) => ({ id, cat, d, p, lat, lng, fact }));
+// ---------- RIVERS ----------
+// Shapes come from shapes.js (Natural Earth). Scored by distance to the nearest point on the river.
+const RIVERS = [
+  [1, 'The Nile', 'Usually listed as the longest river in the world, about 6,650 km.'],
+  [3, 'The Blue Nile', 'It starts at Lake Tana in Ethiopia and supplies most of the Nile\'s water.'],
+  [1, 'The Amazon', 'It carries more water than any other river, about a fifth of all the fresh water rivers pour into the oceans.'],
+  [1, 'The Mississippi River', 'Its basin covers all or part of 31 U.S. states and two Canadian provinces.'],
+  [2, 'The Missouri River', 'The longest river in the United States, slightly longer than the Mississippi.'],
+  [2, 'The Ohio River', 'The state of Ohio is named after it, from an Iroquoian word for "great river".'],
+  [1, 'The Colorado River (Grand Canyon)', 'Over millions of years it carved the Grand Canyon, about a mile deep.'],
+  [2, 'The Rio Grande', 'For about 1,250 miles it forms the border between Texas and Mexico.'],
+  [2, 'The Columbia River', 'By volume, the largest river flowing into the Pacific from North America.'],
+  [2, 'The Hudson River', 'Henry Hudson sailed up it in 1609 looking for a passage to Asia.'],
+  [2, 'The Yukon River', 'It flows about 3,190 km from British Columbia, across Yukon and Alaska, to the Bering Sea.'],
+  [3, 'The Mackenzie River', 'Canada\'s longest river. It empties into the Arctic Ocean.'],
+  [2, 'The Orinoco', 'A natural channel, the Casiquiare, links its basin to the Amazon\'s.'],
+  [2, 'The Paraná River', 'The Itaipu Dam on it is one of the largest hydroelectric plants in the world.'],
+  [1, 'The Yangtze', 'The longest river in Asia. The Three Gorges Dam on it is the world\'s largest power station.'],
+  [2, 'The Yellow River', 'Its deadly floods earned it the nickname "China\'s Sorrow".'],
+  [2, 'The Mekong', 'It flows through six countries, from the Tibetan Plateau to Vietnam\'s delta.'],
+  [1, 'The Ganges', 'Sacred in Hinduism. Pilgrims bathe in it at Varanasi.'],
+  [2, 'The Indus', 'India takes its name from this river.'],
+  [3, 'The Brahmaputra', 'In Tibet it\'s called the Yarlung Tsangpo, and it cuts one of the deepest canyons on Earth.'],
+  [3, 'The Irrawaddy', 'Myanmar\'s main river, ending in a huge rice-growing delta.'],
+  [2, 'The Tigris', 'Baghdad sits on it. With the Euphrates, it framed ancient Mesopotamia, the "land between the rivers".'],
+  [2, 'The Euphrates', 'The longest river in Western Asia. It joins the Tigris before reaching the Persian Gulf.'],
+  [2, 'The Jordan River', 'It ends in the Dead Sea, the lowest point on land.'],
+  [3, 'The Amur', 'For much of its length it forms the border between Russia and China.'],
+  [3, 'The Yenisey', 'The largest river system flowing into the Arctic Ocean.'],
+  [3, 'The Lena', 'It flows north through Siberia to the Laptev Sea, past the towering Lena Pillars.'],
+  [1, 'The Volga', 'Europe\'s longest river. It flows into the Caspian Sea.'],
+  [1, 'The Danube', 'It flows through 10 countries, more than any other river.'],
+  [1, 'The Rhine', 'It starts in the Swiss Alps and reaches the North Sea in the Netherlands.'],
+  [2, 'The Dnipro', 'It runs through Kyiv on its way to the Black Sea.'],
+  [1, 'The Thames', 'It flows through London on its way to the North Sea.'],
+  [1, 'The Seine', 'It winds through Paris, where 37 bridges cross it.'],
+  [2, 'The Loire', 'France\'s longest river, lined with hundreds of châteaux.'],
+  [2, 'The Po', 'Italy\'s longest river, flowing from the Alps across the north to the Adriatic.'],
+  [1, 'The Congo River', 'The deepest river in the world, more than 220 m deep in places.'],
+  [2, 'The Niger River', 'It starts only about 240 km from the Atlantic but flows inland first, in a huge boomerang curve.'],
+  [2, 'The Zambezi', 'Victoria Falls is on this river.'],
+  [2, 'The Murray River', 'Australia\'s longest river.'],
+];
+RIVERS.forEach(([d, p, fact]) => RAW.push(['rivers', d, p, null, null, fact]));
+
+// Islands, lakes and rivers get a shape (see shapes.js): anywhere inside an area is a bullseye,
+// and distance is measured to the nearest edge or the nearest point on a river.
+// r = radius in km for small round-ish places.
+const SHAPES = Object.assign({}, require('./shapes'), {
+  'Catatumbo lightning': { r: 40 },
+  'Mackinac Island, Michigan': { r: 4 },
+});
+
+function anchor(shape) { // a representative point for shapes without a lat/lng
+  const pts = shape.line ? shape.line.reduce((a, b) => (b.length > a.length ? b : a)) : shape.area[0];
+  return pts[Math.floor(pts.length / 2)];
+}
+
+module.exports = RAW.map(([cat, d, p, lat, lng, fact], id) => {
+  const shape = SHAPES[p] || null;
+  if (shape && (lat == null || lng == null)) [lat, lng] = anchor(shape);
+  return { id, cat, d, p, lat, lng, fact, shape };
+});
